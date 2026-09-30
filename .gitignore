@@ -1,0 +1,11 @@
+/bus
+/tests
+/bus-asan
+*.dSYM/
+__pycache__/
+/reference/
+/hasil/events.csv
+/hasil/output-trace.txt
+/hasil/sanitizer-80h.txt
+/hasil/review-page-*.png
+.DS_Store
