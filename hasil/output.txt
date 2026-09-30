@@ -1,0 +1,39 @@
+SIMLIB bus simulation (Law 5e, Problem 2.38)
+horizon_hours=80.000000000 speed_mph=30.000 capacity=20 dwell_minutes=5
+seed_offset=0 route=3->1->2->3
+
+Counts through the horizon (boarded means boarding completed):
+origin 1: arrivals=1133 boarding_started=1120 boarded=1120 completed=1120 right_censored=13
+origin 2: arrivals=789 boarding_started=784 boarded=784 completed=784 right_censored=5
+origin 3: arrivals=1856 boarding_started=1854 boarded=1854 completed=1838 right_censored=18
+end_inventory: queue=20 onbus=16 boarding_in_service=0 unload_in_service_in_onbus=0 right_censored=36
+conservation: arrived=3778 completed+queue+onbus+boarding=3778 status=PASS
+
+Queue length (time-weighted, people):
+queue location 1: avg=7.367697128 max=27.000000000
+queue location 2: avg=4.887508430 max=17.000000000
+queue location 3: avg=9.320976172 max=29.000000000
+occupancy: avg=13.852977131 max=20.000000000 people
+capacity_check: max=20.000000000 limit=20 status=PASS
+
+Queue delay (arrival to boarding start, hours):
+delay origin 1: n=1120 avg=0.523566292 max=1.532235982 min=0.000000000
+delay origin 2: n=784 avg=0.496992532 max=2.180996322 min=0.000000000
+delay origin 3: n=1854 avg=0.402169993 max=1.124743368 min=0.000208251
+
+Dwell (arrival to departure, hours; completed dwells only):
+dwell location 1: n=110 avg=0.111636553 max=0.169510020 min=0.083333333
+dwell location 2: n=110 avg=0.091220249 max=0.154777263 min=0.083333333
+dwell location 3: n=110 avg=0.190030749 max=0.229052268 min=0.092862879
+dwell_samples: completed=330 right_censored=0
+
+Loop (departure from 3 to next departure from 3, hours):
+loop_hours: n=110 avg=0.726220884 max=0.801152740 min=0.595243338
+loop_samples: started=111 completed=110 right_censored=1
+
+System time (arrival to unload completion, hours; completed only):
+system origin 1: n=1120 avg=0.865455674 max=1.871559946 min=0.295640964
+system origin 2: n=784 avg=0.759072633 max=2.450068143 min=0.232142235
+system origin 3: n=1838 avg=0.695397957 max=1.471485177 min=0.192192694
+
+Notes: unload-in-progress remains in onbus; boarding-in-progress is the separate conservation bucket.
