@@ -7,6 +7,8 @@ import textwrap
 import zipfile
 import pymupdf
 from reportlab.lib import colors
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -21,49 +23,64 @@ OUT = ROOT / 'hasil'
 OUT.mkdir(exist_ok=True)
 PDF = OUT / 'TUBES-I-Simulasi-Bus-13523089.pdf'
 W, H = A4
-INK = colors.HexColor('#172c43')
-MUTED = colors.HexColor('#506174')
-BLUE = colors.HexColor('#1e567a')
-LIGHT = colors.HexColor('#edf3f7')
+# Measured from the user's Hands-On 4 DOCX/PDF, not a generic ITB template.
+MARGIN = 72.0  # 2.54 cm on all sides, as in the reference DOCX.
+INK = MUTED = BLUE = colors.black
+LIGHT = colors.white
+for name, filename in [('ITBSerif','LiberationSerif-Regular.ttf'),
+                       ('ITBSerif-Bold','LiberationSerif-Bold.ttf'),
+                       ('ITBSerif-Italic','LiberationSerif-Italic.ttf'),
+                       ('ITBSerif-BoldItalic','LiberationSerif-BoldItalic.ttf')]:
+    pdfmetrics.registerFont(TTFont(name, str(ROOT/'assets'/filename)))
+pdfmetrics.registerFontFamily('ITBSerif', normal='ITBSerif', bold='ITBSerif-Bold',
+                             italic='ITBSerif-Italic', boldItalic='ITBSerif-BoldItalic')
 styles = getSampleStyleSheet()
-styles.add(ParagraphStyle(name='BodyID', fontName='Times-Roman', fontSize=11,
-                          leading=15, spaceAfter=9, alignment=4))
-styles.add(ParagraphStyle(name='CompactID', parent=styles['BodyID'], fontSize=10.5,
-                          leading=14, spaceAfter=8))
-styles.add(ParagraphStyle(name='ChapterID', fontName='Helvetica-Bold', fontSize=17,
-                          leading=22, textColor=INK, spaceAfter=18))
-styles.add(ParagraphStyle(name='SectionID', fontName='Helvetica-Bold', fontSize=11.5,
+styles.add(ParagraphStyle(name='BodyID', fontName='ITBSerif', fontSize=12,
+                          leading=14.5, spaceAfter=8, alignment=4))
+styles.add(ParagraphStyle(name='CompactID', parent=styles['BodyID'], fontSize=12,
+                          leading=14.5, spaceAfter=7))
+styles.add(ParagraphStyle(name='ChapterID', fontName='ITBSerif-Bold', fontSize=14,
+                          leading=18.5, textColor=INK, spaceAfter=18))
+styles.add(ParagraphStyle(name='SectionID', fontName='ITBSerif-Bold', fontSize=12,
                           leading=16, textColor=BLUE, spaceBefore=12, spaceAfter=7,
                           keepWithNext=True))
-styles.add(ParagraphStyle(name='CellID', fontName='Helvetica', fontSize=9,
-                          leading=12, spaceAfter=0))
+styles.add(ParagraphStyle(name='CellID', fontName='ITBSerif', fontSize=11,
+                          leading=13, spaceAfter=0))
 styles.add(ParagraphStyle(name='SmallID', parent=styles['BodyID'], fontSize=9,
                           leading=12, alignment=0))
 styles.add(ParagraphStyle(name='CodeID', fontName='Courier', fontSize=7.5,
                           leading=10, spaceAfter=0))
-styles.add(ParagraphStyle(name='CoverTitle', fontName='Helvetica-Bold', fontSize=25,
+styles.add(ParagraphStyle(name='CoverTitle', fontName='ITBSerif-Bold', fontSize=14,
                           leading=33, alignment=TA_CENTER, textColor=INK))
-styles.add(ParagraphStyle(name='CoverSub', fontName='Helvetica', fontSize=12,
+styles.add(ParagraphStyle(name='CoverSub', fontName='ITBSerif', fontSize=12,
                           leading=19, alignment=TA_CENTER, textColor=MUTED))
 
 
 def footer(c, doc):
     c.saveState()
-    c.setStrokeColor(colors.HexColor('#c4ced7'))
-    c.line(48, 42, W-48, 42)
-    c.setFont('Helvetica', 8)
-    c.setFillColor(MUTED)
-    c.drawString(48, 29, 'TUBES I | Simulasi Antrian Perjalanan Bus')
-    c.drawRightString(W-48, 29, str(doc.page))
+    c.setFont('ITBSerif', 10)
+    c.drawCentredString(W/2, 36, str(doc.page))
     c.restoreState()
 
 
 def cover(c, doc):
+    # Baselines and logo rectangle measured from the user's existing cover PDF.
     c.saveState()
-    c.setFillColor(INK)
-    c.rect(0, H-20, W, 20, fill=1, stroke=0)
-    c.setFillColor(BLUE)
-    c.rect(48, 93, W-96, 3, fill=1, stroke=0)
+    c.setFillColor(colors.black)
+    def centered(text, top_baseline, font='ITBSerif-Bold'):
+        c.setFont(font, 14)
+        c.drawCentredString(W/2, H-top_baseline, text)
+    centered('LAPORAN TUGAS BESAR', 84.5008)
+    centered('Tugas Besar I', 121.5008, 'ITBSerif-BoldItalic')
+    centered('Simulasi Antrian Perjalanan Bus', 140.0008, 'ITBSerif-BoldItalic')
+    c.drawImage(str(ROOT/'assets'/'logo-itb.png'), 217.5, H-410.4508,
+                width=160.5, height=160.5, mask='auto')
+    for text, baseline in [('OLEH:',528.5007),('Ahmad Ibrahim',547.0007),
+                           ('13523089',565.5007),('Carlo Angkisan',584.0007),
+                           ('13523091',602.5007),('MODELING AND SIMULATION',695.0007),
+                           ('SEKOLAH TEKNIK ELEKTRO DAN INFORMATIKA',713.5007),
+                           ('INSTITUT TEKNOLOGI BANDUNG',732.0008),('2026',750.5008)]:
+        centered(text, baseline)
     c.restoreState()
 
 
@@ -71,7 +88,7 @@ class Report(BaseDocTemplate):
     def afterFlowable(self, flowable):
         if isinstance(flowable, Paragraph) and flowable.style.name == 'ChapterID':
             title = flowable.getPlainText()
-            if title == 'Daftar Isi':
+            if title == 'DAFTAR ISI':
                 return
             key = 'chapter-' + hashlib.sha256(title.encode()).hexdigest()[:12]
             self.canv.bookmarkPage(key)
@@ -79,11 +96,11 @@ class Report(BaseDocTemplate):
             self.notify('TOCEntry', (0, title, self.page, key))
 
 
-doc = Report(str(PDF), pagesize=A4, leftMargin=48, rightMargin=48,
-             topMargin=48, bottomMargin=55,
+doc = Report(str(PDF), pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
+             topMargin=MARGIN, bottomMargin=MARGIN,
              title='TUBES I: Simulasi Antrian Perjalanan Bus',
              author='Ahmad Ibrahim (13523089); Carlo Angkisan (13523091)')
-frame = Frame(48, 55, W-96, H-103, id='body', leftPadding=0, rightPadding=0,
+frame = Frame(MARGIN, MARGIN, W-2*MARGIN, H-2*MARGIN, id='body', leftPadding=0, rightPadding=0,
               topPadding=0, bottomPadding=0)
 doc.addPageTemplates([PageTemplate(id='cover', frames=frame, onPage=cover),
                       PageTemplate(id='body', frames=frame, onPage=footer)])
@@ -109,9 +126,12 @@ def chapter(text):
 def table(headers, rows, widths=None):
     data = [[p(str(x), 'CellID') for x in headers]]
     data += [[p(str(x), 'CellID') for x in row] for row in rows]
+    if widths is not None:
+        widths = [width * (W-2*MARGIN) / sum(widths) for width in widths]
     t = Table(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
     t.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), LIGHT),
+        ('GRID', (0, 0), (-1, -1), .45, colors.black),
         ('TEXTCOLOR', (0, 0), (-1, 0), INK),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 7),
@@ -119,7 +139,7 @@ def table(headers, rows, widths=None):
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('LINEBELOW', (0, 0), (-1, 0), .8, BLUE),
-        ('LINEBELOW', (0, 1), (-1, -1), .3, colors.HexColor('#d6dfe7')),
+        ('LINEBELOW', (0, 1), (-1, -1), .3, colors.black),
     ]))
     story.extend([t, Spacer(1, 10)])
 
@@ -128,7 +148,7 @@ def listing(path):
     section(path.relative_to(ROOT).as_posix())
     for i, line in enumerate(path.read_text().splitlines(), 1):
         prefix = f'{i:4}  '
-        parts = textwrap.wrap(line.expandtabs(4), width=102, replace_whitespace=False,
+        parts = textwrap.wrap(line.expandtabs(4), width=90, replace_whitespace=False,
                               drop_whitespace=False, break_long_words=True,
                               break_on_hyphens=False) or ['']
         for j, part in enumerate(parts):
@@ -152,17 +172,11 @@ def minutes(value):
     return f(value*60)
 
 
-# Cover: no fabricated course code, lecturer name, logo, or deadline.
-story.extend([Spacer(1, 68), p('TUGAS BESAR I', 'CoverSub'), Spacer(1, 20),
-              p('SIMULASI ANTRIAN<br/>PERJALANAN BUS', 'CoverTitle'), Spacer(1, 20),
-              p('Modeling and Simulation<br/>Soal 2.38, Averill M. Law, edisi kelima',
-                'CoverSub'), Spacer(1, 70), p('Disusun oleh', 'CoverSub'), Spacer(1, 14)])
-table(['Nama', 'NIM'], [['Ahmad Ibrahim', '13523089'], ['Carlo Angkisan', '13523091']],
-      [340, W-96-340])
-story.extend([Spacer(1, 65), p('INSTITUT TEKNOLOGI BANDUNG<br/>2026', 'CoverSub'),
-              NextPageTemplate('body'), PageBreak(), p('Daftar Isi', 'ChapterID')])
+# The cover is drawn at measured reference positions by the page template.
+story.extend([Spacer(1, 1), NextPageTemplate('body'), PageBreak(),
+              p('DAFTAR ISI', 'ChapterID')])
 toc = TableOfContents()
-toc.levelStyles = [ParagraphStyle(name='TOCID', fontName='Helvetica', fontSize=10.5,
+toc.levelStyles = [ParagraphStyle(name='TOCID', fontName='ITBSerif', fontSize=12,
                                   leading=17, leftIndent=0, firstLineIndent=0,
                                   spaceBefore=8, textColor=INK)]
 story.extend([toc, Spacer(1, 28)])
@@ -363,7 +377,7 @@ chapter('Lampiran B. Output Mentah Program')
 body('Perintah: ./bus. Durasi dalam output mentah menggunakan satuan jam; '
      'angka tidak diubah dari hasil/output.txt.', 'SmallID')
 for line in raw.splitlines():
-    for part in textwrap.wrap(line, width=108, replace_whitespace=False,
+    for part in textwrap.wrap(line, width=98, replace_whitespace=False,
                               drop_whitespace=False) or ['']:
         story.append(Preformatted(part, styles['CodeID']))
 
@@ -379,6 +393,13 @@ pdf = pymupdf.open(PDF)
 text = '\n'.join(page.get_text() for page in pdf)
 assert 'Carlo Angkisan' in pdf[0].get_text() and '13523091' in pdf[0].get_text()
 assert len(pdf.get_toc()) == 9
+entries = pdf.get_toc()
+assert entries[1][2] - entries[0][2] == 1, 'Description must remain one page'
+for _, title, page_number in entries:
+    assert title in pdf[page_number-1].get_text(), ('TOC mismatch', title)
+assert all(abs(a-b) < 0.01 for a, b in zip(
+    pdf[0].get_image_info()[0]['bbox'],
+    (217.5, 249.9508, 378.0, 410.4508))), 'Logo differs from measured reference'
 assert sum('1. Deskripsi Masalah' in page.get_text() for page in pdf) == 2
 for i, page in enumerate(pdf):
     assert page.get_text().strip(), ('blank page', i+1)

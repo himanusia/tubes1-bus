@@ -2,3 +2,4 @@
 *.zip binary
 vendor/*.c whitespace=cr-at-eol
 vendor/*.h whitespace=cr-at-eol
+assets/LIBERATION-LICENSE.txt -whitespace
