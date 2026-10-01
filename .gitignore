@@ -8,4 +8,5 @@ __pycache__/
 /hasil/output-trace.txt
 /hasil/sanitizer-80h.txt
 /hasil/review-page-*.png
+/hasil/cover-final.png
 .DS_Store
