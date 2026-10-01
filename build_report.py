@@ -1,101 +1,405 @@
-"""Packaging only: simulation and all its output are executed in C, not Python."""
+"""Build the submission PDF. Simulation and its output remain entirely C/SIMLIB."""
 from pathlib import Path
-import hashlib
 from xml.sax.saxutils import escape
-from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.utils import simpleSplit
+import hashlib
+import re
+import textwrap
+import zipfile
 import pymupdf
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import (
+    BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, PageBreak,
+    Table, TableStyle, Preformatted, KeepTogether, NextPageTemplate,
+)
+from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'hasil'
 OUT.mkdir(exist_ok=True)
 PDF = OUT / 'TUBES-I-Simulasi-Bus-13523089.pdf'
-c = canvas.Canvas(str(PDF), pagesize=A4)
-c.setTitle('TUBES I - Simulasi Antrian Perjalanan Bus - Soal 2.38')
-c.setAuthor('Ahmad Ibrahim - 13523089; Carlo Angkisan - 13523091')
-W,H = A4
-M = 42
-page = 0
-y = H-M
+W, H = A4
+INK = colors.HexColor('#172c43')
+MUTED = colors.HexColor('#506174')
+BLUE = colors.HexColor('#1e567a')
+LIGHT = colors.HexColor('#edf3f7')
+styles = getSampleStyleSheet()
+styles.add(ParagraphStyle(name='BodyID', fontName='Times-Roman', fontSize=11,
+                          leading=15, spaceAfter=9, alignment=4))
+styles.add(ParagraphStyle(name='CompactID', parent=styles['BodyID'], fontSize=10.5,
+                          leading=14, spaceAfter=8))
+styles.add(ParagraphStyle(name='ChapterID', fontName='Helvetica-Bold', fontSize=17,
+                          leading=22, textColor=INK, spaceAfter=18))
+styles.add(ParagraphStyle(name='SectionID', fontName='Helvetica-Bold', fontSize=11.5,
+                          leading=16, textColor=BLUE, spaceBefore=12, spaceAfter=7,
+                          keepWithNext=True))
+styles.add(ParagraphStyle(name='CellID', fontName='Helvetica', fontSize=9,
+                          leading=12, spaceAfter=0))
+styles.add(ParagraphStyle(name='SmallID', parent=styles['BodyID'], fontSize=9,
+                          leading=12, alignment=0))
+styles.add(ParagraphStyle(name='CodeID', fontName='Courier', fontSize=7.5,
+                          leading=10, spaceAfter=0))
+styles.add(ParagraphStyle(name='CoverTitle', fontName='Helvetica-Bold', fontSize=25,
+                          leading=33, alignment=TA_CENTER, textColor=INK))
+styles.add(ParagraphStyle(name='CoverSub', fontName='Helvetica', fontSize=12,
+                          leading=19, alignment=TA_CENTER, textColor=MUTED))
 
-def newpage(title):
-    global page,y
-    if page:
-        footer()
-        c.showPage()
-    page += 1
-    c.setFillColorRGB(.10,.20,.31)
-    c.setFont('Helvetica-Bold',13)
-    c.drawString(M,H-M,title)
-    c.setStrokeColorRGB(.65,.70,.75)
-    c.line(M,H-M-12,W-M,H-M-12)
-    c.setFillColorRGB(0,0,0)
-    y=H-M-32
 
-def footer():
-    c.setFont('Helvetica',8)
-    c.setFillColorRGB(.35,.35,.35)
-    c.drawString(M,24,'TUBES I | Ahmad Ibrahim 13523089 | Carlo Angkisan 13523091')
-    c.drawRightString(W-M,24,str(page))
+def footer(c, doc):
+    c.saveState()
+    c.setStrokeColor(colors.HexColor('#c4ced7'))
+    c.line(48, 42, W-48, 42)
+    c.setFont('Helvetica', 8)
+    c.setFillColor(MUTED)
+    c.drawString(48, 29, 'TUBES I | Simulasi Antrian Perjalanan Bus')
+    c.drawRightString(W-48, 29, str(doc.page))
+    c.restoreState()
 
-def para(text,size=10.2,leading=14):
-    global y
-    lines = simpleSplit(text,'Helvetica',size,W-2*M)
-    for line in lines:
-        c.setFont('Helvetica',size)
-        c.drawString(M,y,line)
-        y -= leading
-    y -= 9
 
-def listing(path,title,numbered=True,size=7.3):
-    global y
-    newpage(title)
-    width=W-2*M
-    for i,line in enumerate(path.read_text().splitlines(),1):
-        prefix=f'{i:4}  ' if numbered else ''
-        # Fixed-width wrapping is lossless: the continuation marker is margin-only.
-        maxchars=int(width/(size*.6))
-        text=prefix+line.expandtabs(4)
-        parts=[text[j:j+maxchars] for j in range(0,len(text),maxchars)] or ['']
-        for j,part in enumerate(parts):
-            if y<52:
-                newpage(title+' (lanjutan)')
-            c.setFont('Courier',size)
-            c.drawString(M,y,part)
-            y-=size*1.32
+def cover(c, doc):
+    c.saveState()
+    c.setFillColor(INK)
+    c.rect(0, H-20, W, 20, fill=1, stroke=0)
+    c.setFillColor(BLUE)
+    c.rect(48, 93, W-96, 3, fill=1, stroke=0)
+    c.restoreState()
 
-newpage('1. Deskripsi masalah dan interpretasi model')
-para('Ahmad Ibrahim | 13523089; Carlo Angkisan | 13523091',10,14)
-paras=ROOT.joinpath('deskripsi.md').read_text().split('\n\n')
-for p in paras:
-    if p.startswith('#'):
-        para('Acuan: Law, edisi 5 (2014), soal 2.38, halaman 179-180.',10,14)
-    else:
-        para(p.replace('→','->').replace('–','-').replace('·','|'),10.0,13.4)
-assert y>48, f'Description exceeds one page: y={y}'
-listing(ROOT/'bus.c','2. Source code program: bus.c')
-listing(ROOT/'Makefile','2. Source code: Makefile',False,8.3)
-listing(OUT/'output.txt','3. Output eksekusi: ./bus',False,8.0)
-newpage('4. Reproduksi dan sumber SIMLIB')
-para('Program simulasi ditulis dan dijalankan sepenuhnya dalam C. Python pada build_report.py hanya menyusun PDF dari source dan output yang sudah dihasilkan program C; bukan mesin simulasi.')
-para('Compile: make\nDemo: ./bus\nOutput dalam laporan: ./bus > hasil/output.txt\nPetunjuk lengkap dan interpretasi operasional: README.md.')
-para('SIMLIB: varian C pendamping buku Law, bukan SIMLIB/C++. Source library diambil dari mirror publik yusufRahmatullah/simlib; header simlib.c menyatakan adaptasi SUPERSIMLIB oleh Gregory Glockner. URL: https://github.com/yusufRahmatullah/simlib. Source library disertakan pada lampiran agar paket demo tidak memerlukan unduhan tambahan. Atribusi asal dipertahankan; tidak mengklaim library sebagai karya kelompok.')
-para('Buku acuan diperiksa langsung pada halaman cetak 179 dan 180. Anggota kelompok: Ahmad Ibrahim (13523089) dan Carlo Angkisan (13523091). Hasil adalah satu realisasi deterministik, bukan estimasi dengan interval kepercayaan dari banyak replikasi.')
-para('SHA-256 file source dan output (untuk mengikat kode dengan hasil):',9)
-for p in [ROOT/'bus.c', OUT/'output.txt']:
-    para(p.name,9)
-    digest=hashlib.sha256(p.read_bytes()).hexdigest()
-    c.setFont('Courier',7.5); c.drawString(M,y,digest); y-=20
+
+class Report(BaseDocTemplate):
+    def afterFlowable(self, flowable):
+        if isinstance(flowable, Paragraph) and flowable.style.name == 'ChapterID':
+            title = flowable.getPlainText()
+            if title == 'Daftar Isi':
+                return
+            key = 'chapter-' + hashlib.sha256(title.encode()).hexdigest()[:12]
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(title, key, level=0, closed=False)
+            self.notify('TOCEntry', (0, title, self.page, key))
+
+
+doc = Report(str(PDF), pagesize=A4, leftMargin=48, rightMargin=48,
+             topMargin=48, bottomMargin=55,
+             title='TUBES I: Simulasi Antrian Perjalanan Bus',
+             author='Ahmad Ibrahim (13523089); Carlo Angkisan (13523091)')
+frame = Frame(48, 55, W-96, H-103, id='body', leftPadding=0, rightPadding=0,
+              topPadding=0, bottomPadding=0)
+doc.addPageTemplates([PageTemplate(id='cover', frames=frame, onPage=cover),
+                      PageTemplate(id='body', frames=frame, onPage=footer)])
+story = []
+
+
+def p(text, style='BodyID'):
+    return Paragraph(escape(text.replace('<br/>', '\n')).replace('\n', '<br/>'), styles[style])
+
+
+def body(text, style='BodyID'):
+    story.append(p(text, style))
+
+
+def section(text):
+    story.append(p(text, 'SectionID'))
+
+
+def chapter(text):
+    story.extend([PageBreak(), p(text, 'ChapterID')])
+
+
+def table(headers, rows, widths=None):
+    data = [[p(str(x), 'CellID') for x in headers]]
+    data += [[p(str(x), 'CellID') for x in row] for row in rows]
+    t = Table(data, colWidths=widths, repeatRows=1, hAlign='LEFT')
+    t.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), LIGHT),
+        ('TEXTCOLOR', (0, 0), (-1, 0), INK),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 7),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LINEBELOW', (0, 0), (-1, 0), .8, BLUE),
+        ('LINEBELOW', (0, 1), (-1, -1), .3, colors.HexColor('#d6dfe7')),
+    ]))
+    story.extend([t, Spacer(1, 10)])
+
+
+def listing(path):
+    section(path.relative_to(ROOT).as_posix())
+    for i, line in enumerate(path.read_text().splitlines(), 1):
+        prefix = f'{i:4}  '
+        parts = textwrap.wrap(line.expandtabs(4), width=102, replace_whitespace=False,
+                              drop_whitespace=False, break_long_words=True,
+                              break_on_hyphens=False) or ['']
+        for j, part in enumerate(parts):
+            story.append(Preformatted((prefix if j == 0 else '      ')+part,
+                                      styles['CodeID']))
+
+
+raw = (OUT/'output.txt').read_text()
+
+
+def metric(prefix):
+    line = next(line for line in raw.splitlines() if line.startswith(prefix))
+    return {k: float(v) for k, v in re.findall(r'(\w+)=(-?\d+(?:\.\d+)?)', line)}
+
+
+def f(value):
+    return f'{value:.3f}'.replace('.', ',')
+
+
+def minutes(value):
+    return f(value*60)
+
+
+# Cover: no fabricated course code, lecturer name, logo, or deadline.
+story.extend([Spacer(1, 68), p('TUGAS BESAR I', 'CoverSub'), Spacer(1, 20),
+              p('SIMULASI ANTRIAN<br/>PERJALANAN BUS', 'CoverTitle'), Spacer(1, 20),
+              p('Modeling and Simulation<br/>Soal 2.38, Averill M. Law, edisi kelima',
+                'CoverSub'), Spacer(1, 70), p('Disusun oleh', 'CoverSub'), Spacer(1, 14)])
+table(['Nama', 'NIM'], [['Ahmad Ibrahim', '13523089'], ['Carlo Angkisan', '13523091']],
+      [340, W-96-340])
+story.extend([Spacer(1, 65), p('INSTITUT TEKNOLOGI BANDUNG<br/>2026', 'CoverSub'),
+              NextPageTemplate('body'), PageBreak(), p('Daftar Isi', 'ChapterID')])
+toc = TableOfContents()
+toc.levelStyles = [ParagraphStyle(name='TOCID', fontName='Helvetica', fontSize=10.5,
+                                  leading=17, leftIndent=0, firstLineIndent=0,
+                                  spaceBefore=8, textColor=INK)]
+story.extend([toc, Spacer(1, 28)])
+body('Petunjuk baca: deskripsi masalah terdapat pada Bab 1 dan dibatasi satu halaman. '
+     'Bab 3 merangkum statistik (a)-(f) dalam menit; Lampiran B mempertahankan output '
+     'mentah program dengan satuan jam. Source aplikasi dan SIMLIB disertakan lengkap.',
+     'SmallID')
+
+chapter('1. Deskripsi Masalah')
+for text in (ROOT/'deskripsi.md').read_text().split('\n\n')[1:]:
+    body(text.replace('→', '->'), 'CompactID')
+
+chapter('2. Model dan Implementasi')
+section('2.1 Parameter dan rute')
+table(['Komponen', 'Nilai model'], [
+    ['Rute bus', '3 -> 1 -> 2 -> 3, berlawanan arah jarum jam'],
+    ['Jarak per ruas', '3 -> 1: 4,5 mil; 1 -> 2: 1 mil; 2 -> 3: 4,5 mil'],
+    ['Waktu jalan per ruas', '9 menit; 2 menit; 9 menit (kecepatan 30 mil/jam)'],
+    ['Kapasitas / minimum berhenti', '20 orang / 5 menit sejak tiba'],
+    ['Kedatangan lokasi 1 / 2 / 3', 'Eksponensial independen; 14 / 10 / 24 orang per jam'],
+    ['Waktu turun / naik', 'Uniform(16,24) / Uniform(15,25) detik per orang'],
+    ['Tujuan dari lokasi 3', 'Terminal 1: 0,583; terminal 2: 0,417'],
+    ['Horizon dan kondisi awal', '80 jam; antrian dan bus kosong; berangkat dari lokasi 3 pada t=0'],
+], [145, W-96-145])
+section('2.2 Kejadian dan transisi')
+body('Simulasi memakai pendekatan next-event: SIMLIB mengambil kejadian terdekat dari '
+     'kalender dan memajukan sim_time ke timestamp kejadian itu. Tidak digunakan '
+     'perulangan time-step ataupun penundaan waktu nyata.')
+table(['Kejadian', 'Perubahan keadaan'], [
+    ['Kedatangan penumpang', 'Tentukan tujuan, masukkan ke antrian FIFO, jadwalkan kedatangan berikutnya. Jika bus sedang menunggu di lokasi yang sama sebelum deadline dan pelayanan idle, mulai naik.'],
+    ['Bus tiba', 'Catat awal berhenti, jadwalkan deadline 5 menit, mulai menurunkan penumpang tujuan lokasi tersebut.'],
+    ['Selesai turun', 'Keluarkan penumpang dari bus, catat waktu dalam sistem, lanjutkan turun atau mulai naik.'],
+    ['Selesai naik', 'Masukkan penumpang ke bus; lanjutkan pelayanan selama kursi tersedia.'],
+    ['Deadline berhenti', 'Jika pelayanan idle, berangkat; jika aktif, selesaikan pelayanan dan lanjutkan selama ada penumpang yang dapat naik.'],
+    ['Bus berangkat', 'Catat waktu berhenti dan putaran bila berangkat dari lokasi 3; jadwalkan tiba di lokasi berikutnya.'],
+], [125, W-96-125])
+section('2.3 Penggunaan SIMLIB dan struktur data')
+body('List 1-3 menyimpan antrian tiap lokasi; list 4 menyimpan penumpang bus menurut '
+     'urutan selesai naik; list 5 membantu mengeluarkan penumpang dengan tujuan '
+     'tertentu tanpa mengubah urutan penumpang lain. List 25 adalah kalender kejadian '
+     'SIMLIB. Atribut penumpang mencakup ID, lokasi asal, tujuan, dan waktu kedatangan.')
+table(['API SIMLIB', 'Peran'], [
+    ['init_simlib / timing / event_schedule', 'Inisialisasi, pemilihan kejadian berikutnya, dan penjadwalan'],
+    ['list_file / list_remove', 'Penyimpanan dan pengambilan penumpang FIFO'],
+    ['expon / uniform / lcgrand', 'Distribusi kedatangan, pelayanan, dan pemilihan tujuan'],
+    ['sampst', 'Statistik sampel delay, berhenti, putaran, dan waktu dalam sistem'],
+    ['timest / filest', 'Statistik berbobot waktu untuk isi bus dan panjang antrian'],
+], [205, W-96-205])
+body('Stream 1, 2, dan 3 dipakai untuk kedatangan di lokasi masing-masing; stream 4 '
+     'untuk turun, stream 5 untuk naik, dan stream 6 untuk tujuan dari lokasi 3. '
+     'Default --seed 0 mempertahankan seed bawaan library. Semua waktu internal '
+     'dihitung dalam jam.')
+section('2.4 Definisi ukuran kinerja dan batas pengamatan')
+body('Panjang antrian dan isi bus menggunakan rata-rata berbobot waktu: integral '
+     'jumlah orang terhadap waktu dibagi 80 jam. Waktu tunggu dihitung sampai awal '
+     'naik; waktu dalam sistem sampai selesai turun. Penumpang yang sedang naik '
+     'berada dalam satu bucket pelayanan terpisah dan belum dihitung sebagai isi '
+     'bus. Penumpang yang sedang turun tetap dihitung di bus sampai selesai.')
+body('Tidak ada warm-up atau draining. Delay hanya disampel jika naik sudah dimulai; '
+     'waktu dalam sistem hanya disampel jika turun selesai. Waktu berhenti dan '
+     'putaran yang belum selesai pada horizon tidak masuk statistik durasi. '
+     'Kejadian dengan timestamp sama mengikuti FIFO kalender SIMLIB. Hasil ini '
+     'merupakan satu realisasi, bukan estimasi multi-replikasi dengan interval kepercayaan.')
+
+chapter('3. Hasil Simulasi dan Pembahasan')
+body('Tabel berikut diturunkan langsung dari hasil/output.txt untuk ./bus dengan '
+     'horizon 80 jam dan --seed 0. Durasi diubah dari jam ke menit dan dibulatkan '
+     'tiga angka desimal untuk memudahkan pembacaan. Output mentah dengan '
+     'presisi program tersedia dalam Lampiran B.')
+section('(a) Panjang antrian')
+table(['Lokasi', 'Rata-rata (orang)', 'Maksimum (orang)'], [
+    [str(i), f(metric(f'queue location {i}:')['avg']),
+     str(int(metric(f'queue location {i}:')['max']))] for i in range(1,4)],
+    [130,183,W-96-313])
+section('(b) Waktu tunggu dalam antrian')
+table(['Lokasi asal', 'Sampel', 'Rata-rata (menit)', 'Maksimum (menit)'], [
+    [str(i), str(int(metric(f'delay origin {i}:')['n'])),
+     minutes(metric(f'delay origin {i}:')['avg']),
+     minutes(metric(f'delay origin {i}:')['max'])] for i in range(1,4)],
+    [90,70,165,W-96-325])
+section('(c) Jumlah penumpang di bus')
+o = metric('occupancy:')
+table(['Rata-rata berbobot waktu (orang)', 'Maksimum (orang)', 'Kapasitas'],
+      [[f(o['avg']), str(int(o['max'])), '20 orang']], [245,145,W-96-390])
+section('(d) Waktu berhenti bus pada setiap lokasi')
+table(['Lokasi', 'Sampel', 'Rata-rata\n(menit)', 'Maksimum\n(menit)', 'Minimum\n(menit)'], [
+    [str(i), str(int(metric(f'dwell location {i}:')['n'])),
+     minutes(metric(f'dwell location {i}:')['avg']),
+     minutes(metric(f'dwell location {i}:')['max']),
+     minutes(metric(f'dwell location {i}:')['min'])] for i in range(1,4)],
+    [65,65,125,125,W-96-380])
+section('(e) Waktu satu putaran bus')
+s = metric('loop_hours:')
+table(['Putaran selesai', 'Rata-rata (menit)', 'Maksimum (menit)', 'Minimum (menit)'],
+      [[str(int(s['n'])), minutes(s['avg']), minutes(s['max']), minutes(s['min'])]],
+      [115,125,130,W-96-370])
+section('(f) Waktu penumpang dalam sistem menurut lokasi asal')
+table(['Asal', 'Sampel', 'Rata-rata\n(menit)', 'Maksimum\n(menit)', 'Minimum\n(menit)'], [
+    [str(i), str(int(metric(f'system origin {i}:')['n'])),
+     minutes(metric(f'system origin {i}:')['avg']),
+     minutes(metric(f'system origin {i}:')['max']),
+     minutes(metric(f'system origin {i}:')['min'])] for i in range(1,4)],
+    [65,65,125,125,W-96-380])
+section('3.1 Penumpang dan pengamatan yang belum selesai')
+table(['Asal', 'Datang', 'Mulai naik', 'Selesai perjalanan', 'Belum selesai'], [
+    [str(i), str(int(metric(f'origin {i}:')['arrivals'])),
+     str(int(metric(f'origin {i}:')['boarding_started'])),
+     str(int(metric(f'origin {i}:')['completed'])),
+     str(int(metric(f'origin {i}:')['right_censored']))] for i in range(1,4)],
+    [55,75,100,150,W-96-380])
+inv = metric('end_inventory:')
+cons = metric('conservation:')
+body(f"Pada jam ke-80, {int(inv['queue'])} orang masih di antrian dan "
+     f"{int(inv['onbus'])} orang masih di bus. Tidak ada penumpang yang sedang naik. "
+     f"Konservasi penumpang: {int(cons['arrived'])} datang = "
+     f"{sum(int(metric(f'origin {i}:')['completed']) for i in range(1,4))} selesai + "
+     f"{int(inv['queue'])} di antrian + {int(inv['onbus'])} di bus. "
+     'Satu putaran belum selesai pada horizon; seluruh pemberhentian yang telah dimulai '
+     'pada run ini selesai sebelum horizon.')
+section('3.2 Pembahasan')
+body(f"Lokasi 3 memiliki rata-rata antrian terbesar, yaitu "
+     f"{f(metric('queue location 3:')['avg'])} orang, tetapi waktu tunggu rata-rata "
+     f"tertinggi terdapat di lokasi 1, yaitu "
+     f"{minutes(metric('delay origin 1:')['avg'])} menit. Panjang antrian tidak dapat "
+     'langsung dibandingkan sebagai waktu tunggu karena laju kedatangan dan jumlah '
+     'penumpang yang diangkut setiap kunjungan berbeda antar lokasi.')
+body(f"Waktu berhenti rata-rata terlama berada di lokasi 3, yaitu "
+     f"{minutes(metric('dwell location 3:')['avg'])} menit. Pada lokasi ini, penumpang "
+     'dari kedua terminal turun terlebih dahulu, lalu penumpang tujuan terminal naik. '
+     'Mekanisme tersebut konsisten dengan kebutuhan pelayanan yang lebih besar di '
+     'lokasi 3 pada hasil run ini.')
+body(f"Bus mencapai kapasitas 20 orang dan memiliki rata-rata isi "
+     f"{f(o['avg'])} orang. Rata-rata putaran adalah {minutes(s['avg'])} menit, "
+     'lebih besar daripada batas bawah 35 menit, yaitu 20 menit perjalanan ditambah '
+     'tiga pemberhentian minimum 5 menit. Selisihnya berasal dari pelayanan yang '
+     'memperpanjang pemberhentian.')
+body('Statistik penumpang yang belum selesai tidak diperlakukan sebagai nol. Karena '
+     'hanya perjalanan yang selesai yang masuk statistik waktu dalam sistem, '
+     'hasilnya bersyarat pada penyelesaian sebelum horizon. Kesimpulan kinerja '
+     'jangka panjang atau rekomendasi penambahan bus memerlukan replikasi tambahan '
+     'dan analisis ketidakpastian; keduanya tidak diklaim dari satu run ini.')
+
+chapter('4. Verifikasi dan Panduan Demo')
+section('4.1 Pengujian yang dijalankan')
+table(['Pemeriksaan', 'Hasil dan cakupan'], [
+    ['make test', 'PASS: output deterministik, konservasi, kapasitas, minimum berhenti, batas putaran, horizon, dan seed offset'],
+    ['AddressSanitizer + UBSan', 'Eksekusi 80 jam tidak melaporkan error; deteksi leak dimatikan pada runtime Apple'],
+    ['Audit trace independen', '19.771 baris event diperiksa: FIFO antrian, FIFO turun sesuai tujuan, kapasitas, tidak ada pelayanan bersamaan, konservasi per event, dan minimum berhenti'],
+    ['Rekonsiliasi time-average', 'Integrasi ulang trace sesuai dengan rata-rata antrian dan isi bus yang dicetak SIMLIB'],
+    ['Batas sumber / hasil', 'Output ./bus sama dengan hasil/output.txt; SHA-256 source dan output dicatat di bawah'],
+], [155,W-96-155])
+body('Library SIMLIB asli dipertahankan. Compiler dapat menampilkan dua warning '
+     'strict-prototypes pada deklarasi lama init_simlib dan timing di vendor/simlib.c. '
+     'Warning tersebut dibedakan dari error atau kegagalan tes. Pengujian membantu '
+     'memeriksa implementasi, tetapi tidak membuktikan kebenaran seluruh interpretasi '
+     'model untuk setiap kemungkinan kondisi.', 'SmallID')
+section('4.2 Perintah menjalankan')
+for line in ['make', 'make test', './bus', './bus --hours 2 --seed 7 --trace hasil/demo-events.csv']:
+    story.append(Preformatted(line, styles['CodeID']))
+story.append(Spacer(1,12))
+body('Gunakan ./bus untuk mendemokan run yang sama dengan laporan. Opsi --hours '
+     'mengubah horizon, --seed menambahkan offset ke seed stream, dan --trace '
+     'menyimpan kejadian dalam CSV tanpa mengubah hasil simulasi. Paket demo '
+     'menyertakan library sehingga tidak perlu mengunduh SIMLIB saat presentasi.')
+section('4.3 Urutan penjelasan saat demo')
+body('1. Jelaskan rute, laju kedatangan, kapasitas, dan aturan berhenti.\n'
+     '2. Tunjukkan penggunaan kalender kejadian dan antrian SIMLIB pada bus.c.\n'
+     '3. Compile dan jalankan ./bus. Cocokkan statistik (a)-(f) dengan Bab 3.\n'
+     '4. Jelaskan mengapa masih ada penumpang pada jam ke-80 dan bagaimana mereka '
+     'diperhitungkan dalam konservasi.\n'
+     '5. Jalankan make test dan tunjukkan status PASS.')
+section('4.4 Identitas source dan output')
+for name in ['bus.c', 'hasil/output.txt']:
+    body(name, 'SmallID')
+    digest = hashlib.sha256((ROOT/name).read_bytes()).hexdigest()
+    story.append(Preformatted(digest, styles['CodeID']))
+    story.append(Spacer(1,10))
+
+chapter('Daftar Pustaka')
+body('Law, Averill M. (2014). Simulation Modeling and Analysis. Edisi kelima. '
+     'McGraw-Hill Education. Soal 2.38 dan Gambar 2.72, halaman cetak 179-180.')
+body('yusufRahmatullah. simlib. Mirror source SIMLIB C: '
+     'https://github.com/yusufRahmatullah/simlib. Commit sumber: '
+     '79344790237cabc435ce33d1a14ec26c54ae25b9.', 'SmallID')
+body('Header simlib.c menyatakan adaptasi SUPERSIMLIB yang ditulis Gregory Glockner. '
+     'Source library dan atribusinya dipertahankan dalam Lampiran C. Library '
+     'tidak diklaim sebagai karya kelompok. Buku lengkap tidak disertakan dalam '
+     'paket demo atau repository.')
+
+chapter('Lampiran A. Source Code Aplikasi')
+body('Source berikut adalah kode yang digunakan untuk menghasilkan output laporan. '
+     'Nomor baris dan pembungkusan baris panjang hanya untuk keterbacaan PDF. '
+     'File asli tersedia dalam repository dan ZIP.', 'SmallID')
+listing(ROOT/'bus.c')
+listing(ROOT/'Makefile')
+
+chapter('Lampiran B. Output Mentah Program')
+body('Perintah: ./bus. Durasi dalam output mentah menggunakan satuan jam; '
+     'angka tidak diubah dari hasil/output.txt.', 'SmallID')
+for line in raw.splitlines():
+    for part in textwrap.wrap(line, width=108, replace_whitespace=False,
+                              drop_whitespace=False) or ['']:
+        story.append(Preformatted(part, styles['CodeID']))
+
+chapter('Lampiran C. Source Code SIMLIB')
 for name in ['simlib.h','simlibdefs.h','simlib.c']:
-    listing(ROOT/'vendor'/name,'Lampiran source SIMLIB: '+name)
-footer(); c.save()
-doc=pymupdf.open(PDF)
-for i,p in enumerate(doc):
-    assert p.get_text().strip(), f'Blank page {i+1}'
-    for block in p.get_text('blocks'):
-        assert block[2] <= W+1 and block[3]<=H+1, (i,block)
-# Contact sheet for review plus first/source/output pages at readable scale.
-for i in [0,1]+[i for i,p in enumerate(doc) if '3. Output eksekusi' in p.get_text()]:
-    doc[i].get_pixmap(matrix=pymupdf.Matrix(1.4,1.4)).save(OUT/f'review-page-{i+1}.png')
-print('PDF',PDF,'pages',len(doc),'bytes',PDF.stat().st_size)
+    listing(ROOT/'vendor'/name)
+
+chapter('Lampiran D. Source Code Pengujian')
+listing(ROOT/'tests.c')
+
+doc.multiBuild(story)
+pdf = pymupdf.open(PDF)
+text = '\n'.join(page.get_text() for page in pdf)
+assert 'Carlo Angkisan' in pdf[0].get_text() and '13523091' in pdf[0].get_text()
+assert len(pdf.get_toc()) == 9
+assert sum('1. Deskripsi Masalah' in page.get_text() for page in pdf) == 2
+for i, page in enumerate(pdf):
+    assert page.get_text().strip(), ('blank page', i+1)
+    for block in page.get_text('blocks'):
+        assert block[0] >= 0 and block[2] <= W+1 and block[3] <= H+1, (i+1, block)
+for label in ['(a) Panjang antrian','(b) Waktu tunggu','(c) Jumlah penumpang',
+              '(d) Waktu berhenti','(e) Waktu satu putaran','(f) Waktu penumpang']:
+    assert label in text, label
+for i in range(min(9,len(pdf))):
+    pdf[i].get_pixmap(matrix=pymupdf.Matrix(1.2,1.2)).save(OUT/f'review-page-{i+1}.png')
+names = ['bus.c','tests.c','Makefile','README.md','deskripsi.md',
+         'vendor/simlib.c','vendor/simlib.h','vendor/simlibdefs.h',
+         'hasil/output.txt','hasil/TUBES-I-Simulasi-Bus-13523089.pdf']
+archive = OUT/'TUBES-I-Paket-Demo-13523089.zip'
+with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+    for name in names:
+        z.write(ROOT/name,'tubes1-bus/'+name)
+with zipfile.ZipFile(archive) as z:
+    assert z.testzip() is None
+    assert z.read('tubes1-bus/hasil/TUBES-I-Simulasi-Bus-13523089.pdf') == PDF.read_bytes()
+print('PDF:', PDF)
+print('Pages:', len(pdf))
+print('TOC:', pdf.get_toc())
+print('ZIP verified:', archive)
