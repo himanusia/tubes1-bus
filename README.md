@@ -1,5 +1,9 @@
 # Simulasi bus car-rental — Law 5e, Soal 2.38
 
+Anggota kelompok:
+- Ahmad Ibrahim — 13523089
+- Carlo Angkisan — 13523091
+
 Program ini menjalankan simulasi event-diskrit satu bus pada sistem car-rental
 Gambar 2.72. Waktu internal adalah **jam**. Implementasi memakai SIMLIB
 textbook yang ada di `vendor/`; berkas vendor tidak diubah.

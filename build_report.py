@@ -13,7 +13,7 @@ OUT.mkdir(exist_ok=True)
 PDF = OUT / 'TUBES-I-Simulasi-Bus-13523089.pdf'
 c = canvas.Canvas(str(PDF), pagesize=A4)
 c.setTitle('TUBES I - Simulasi Antrian Perjalanan Bus - Soal 2.38')
-c.setAuthor('Ahmad Ibrahim - 13523089')
+c.setAuthor('Ahmad Ibrahim - 13523089; Carlo Angkisan - 13523091')
 W,H = A4
 M = 42
 page = 0
@@ -36,7 +36,7 @@ def newpage(title):
 def footer():
     c.setFont('Helvetica',8)
     c.setFillColorRGB(.35,.35,.35)
-    c.drawString(M,24,'TUBES I | C + SIMLIB | Ahmad Ibrahim, 13523089')
+    c.drawString(M,24,'TUBES I | Ahmad Ibrahim 13523089 | Carlo Angkisan 13523091')
     c.drawRightString(W-M,24,str(page))
 
 def para(text,size=10.2,leading=14):
@@ -66,6 +66,7 @@ def listing(path,title,numbered=True,size=7.3):
             y-=size*1.32
 
 newpage('1. Deskripsi masalah dan interpretasi model')
+para('Ahmad Ibrahim | 13523089; Carlo Angkisan | 13523091',10,14)
 paras=ROOT.joinpath('deskripsi.md').read_text().split('\n\n')
 for p in paras:
     if p.startswith('#'):
@@ -80,7 +81,7 @@ newpage('4. Reproduksi dan sumber SIMLIB')
 para('Program simulasi ditulis dan dijalankan sepenuhnya dalam C. Python pada build_report.py hanya menyusun PDF dari source dan output yang sudah dihasilkan program C; bukan mesin simulasi.')
 para('Compile: make\nDemo: ./bus\nOutput dalam laporan: ./bus > hasil/output.txt\nPetunjuk lengkap dan interpretasi operasional: README.md.')
 para('SIMLIB: varian C pendamping buku Law, bukan SIMLIB/C++. Source library diambil dari mirror publik yusufRahmatullah/simlib; header simlib.c menyatakan adaptasi SUPERSIMLIB oleh Gregory Glockner. URL: https://github.com/yusufRahmatullah/simlib. Source library disertakan pada lampiran agar paket demo tidak memerlukan unduhan tambahan. Atribusi asal dipertahankan; tidak mengklaim library sebagai karya kelompok.')
-para('Buku acuan diperiksa langsung pada halaman cetak 179 dan 180. Identitas pada laporan adalah Ahmad Ibrahim, NIM 13523089; anggota kelompok lain dapat ditambahkan sebelum pengumpulan. Hasil adalah satu realisasi deterministik, bukan estimasi dengan interval kepercayaan dari banyak replikasi.')
+para('Buku acuan diperiksa langsung pada halaman cetak 179 dan 180. Anggota kelompok: Ahmad Ibrahim (13523089) dan Carlo Angkisan (13523091). Hasil adalah satu realisasi deterministik, bukan estimasi dengan interval kepercayaan dari banyak replikasi.')
 para('SHA-256 file source dan output (untuk mengikat kode dengan hasil):',9)
 for p in [ROOT/'bus.c', OUT/'output.txt']:
     para(p.name,9)

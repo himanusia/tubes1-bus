@@ -1,6 +1,7 @@
 # TUBES I: Simulasi Antrian Perjalanan Bus
 ## Deskripsi masalah dan interpretasi model
 Ahmad Ibrahim · 13523089
+Carlo Angkisan · 13523091
 
 Model mengacu pada soal 2.38 dan Gambar 2.72, Simulation Modeling and Analysis, Averill M. Law, edisi 5 (2014), halaman cetak 179–180. Satu bus menghubungkan terminal udara 1, terminal udara 2, dan penyewaan mobil (lokasi 3). Bus bergerak berlawanan arah jarum jam pada rute 3 → 1 → 2 → 3. Jarak berturut-turut adalah 4,5; 1; dan 4,5 mil, sehingga satu putaran menempuh 10 mil. Kecepatan bus 30 mil/jam dan kapasitasnya 20 orang. Pada waktu 0, sistem dan bus kosong; bus berada di lokasi 3 dan langsung berangkat.
 
