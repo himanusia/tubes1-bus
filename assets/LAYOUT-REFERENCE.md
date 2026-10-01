@@ -18,6 +18,14 @@ Layout diadaptasi dari laporan milik Ahmad Ibrahim: `Hands-On-4-IF4041_13523089.
 
 Judul dan nama mata kuliah disesuaikan; dua anggota dicantumkan. Kode mata kuliah tidak ditebak. Garis dekoratif, warna judul, dan cover tabel nama dari versi sebelumnya dihapus. Daftar isi dan lampiran dipertahankan karena diperlukan pada laporan tugas besar; nomor halaman tengah merupakan tambahan untuk navigasi, bukan properti cover acuan. Kode tetap monospaced agar source terbaca dan tidak terdistorsi.
 
+## Perbaikan kerapian yang diterapkan
+
+- Skala huruf disatukan: isi 12 pt, sel tabel dan catatan 11 pt, kode monospace 8,5 pt, nomor halaman 10 pt, judul 14 pt. Sebelumnya bercampur 7,5/9/10/11/12 pt.
+- Teks isi rata kiri mengikuti dokumen acuan, bukan rata kanan-kiri yang membuat jarak antarkata melebar.
+- Daftar isi memakai titik pengarah (dot leader).
+- Nomor baris pada lampiran ikut diperhitungkan saat membungkus baris, sehingga tidak ada lagi 19 baris kode yang melewati margin kanan.
+- Blok SHA-256 diikat menyatu dengan judulnya agar tidak ada halaman berisi satu baris saja.
+
 ## Verifikasi
 
 Cover lama dan baru dibandingkan berdampingan. Logo diperiksa secara programatis memiliki rectangle identik; baseline teks cover mengikuti hasil ukur acuan. Deskripsi tetap satu halaman. Tabel hasil diambil dari output C yang tidak berubah. Source simulasi dan tes tidak diubah oleh revisi layout ini.

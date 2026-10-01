@@ -36,9 +36,9 @@ pdfmetrics.registerFontFamily('ITBSerif', normal='ITBSerif', bold='ITBSerif-Bold
                              italic='ITBSerif-Italic', boldItalic='ITBSerif-BoldItalic')
 styles = getSampleStyleSheet()
 styles.add(ParagraphStyle(name='BodyID', fontName='ITBSerif', fontSize=12,
-                          leading=14.5, spaceAfter=8, alignment=4))
+                          leading=15, spaceAfter=6, alignment=0))
 styles.add(ParagraphStyle(name='CompactID', parent=styles['BodyID'], fontSize=12,
-                          leading=14.5, spaceAfter=7))
+                          leading=15, spaceAfter=6))
 styles.add(ParagraphStyle(name='ChapterID', fontName='ITBSerif-Bold', fontSize=14,
                           leading=18.5, textColor=INK, spaceAfter=18))
 styles.add(ParagraphStyle(name='SectionID', fontName='ITBSerif-Bold', fontSize=12,
@@ -46,10 +46,10 @@ styles.add(ParagraphStyle(name='SectionID', fontName='ITBSerif-Bold', fontSize=1
                           keepWithNext=True))
 styles.add(ParagraphStyle(name='CellID', fontName='ITBSerif', fontSize=11,
                           leading=13, spaceAfter=0))
-styles.add(ParagraphStyle(name='SmallID', parent=styles['BodyID'], fontSize=9,
-                          leading=12, alignment=0))
-styles.add(ParagraphStyle(name='CodeID', fontName='Courier', fontSize=7.5,
-                          leading=10, spaceAfter=0))
+styles.add(ParagraphStyle(name='SmallID', parent=styles['BodyID'], fontSize=11,
+                          leading=14, alignment=0))
+styles.add(ParagraphStyle(name='CodeID', fontName='Courier', fontSize=8.5,
+                          leading=10.6, spaceAfter=0, alignment=0))
 styles.add(ParagraphStyle(name='CoverTitle', fontName='ITBSerif-Bold', fontSize=14,
                           leading=33, alignment=TA_CENTER, textColor=INK))
 styles.add(ParagraphStyle(name='CoverSub', fontName='ITBSerif', fontSize=12,
@@ -136,27 +136,29 @@ def table(headers, rows, widths=None):
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 7),
         ('RIGHTPADDING', (0, 0), (-1, -1), 7),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LINEBELOW', (0, 0), (-1, 0), .8, BLUE),
         ('LINEBELOW', (0, 1), (-1, -1), .3, colors.black),
     ]))
-    story.extend([t, Spacer(1, 10)])
+    story.extend([t, Spacer(1, 8)])
 
 
 def listing(path):
     section(path.relative_to(ROOT).as_posix())
     for i, line in enumerate(path.read_text().splitlines(), 1):
         prefix = f'{i:4}  '
-        parts = textwrap.wrap(line.expandtabs(4), width=90, replace_whitespace=False,
-                              drop_whitespace=False, break_long_words=True,
-                              break_on_hyphens=False) or ['']
-        for j, part in enumerate(parts):
-            story.append(Preformatted((prefix if j == 0 else '      ')+part,
-                                      styles['CodeID']))
+        parts = textwrap.wrap(prefix + line.expandtabs(4), width=CODE_COLUMNS,
+                              replace_whitespace=False, drop_whitespace=False,
+                              subsequent_indent=' ' * len(prefix),
+                              break_long_words=True, break_on_hyphens=False) or [prefix]
+        for part in parts:
+            story.append(Preformatted(part, styles['CodeID']))
 
 
 raw = (OUT/'output.txt').read_text()
+CODE_SIZE = styles['CodeID'].fontSize
+CODE_COLUMNS = int((W - 2*MARGIN) / (0.6 * CODE_SIZE))
 
 
 def metric(prefix):
@@ -176,8 +178,9 @@ def minutes(value):
 story.extend([Spacer(1, 1), NextPageTemplate('body'), PageBreak(),
               p('DAFTAR ISI', 'ChapterID')])
 toc = TableOfContents()
+toc.dotsMinLevel = 0
 toc.levelStyles = [ParagraphStyle(name='TOCID', fontName='ITBSerif', fontSize=12,
-                                  leading=17, leftIndent=0, firstLineIndent=0,
+                                  leading=18, leftIndent=0, firstLineIndent=0,
                                   spaceBefore=8, textColor=INK)]
 story.extend([toc, Spacer(1, 28)])
 body('Petunjuk baca: deskripsi masalah terdapat pada Bab 1 dan dibatasi satu halaman. '
@@ -348,12 +351,13 @@ body('1. Jelaskan rute, laju kedatangan, kapasitas, dan aturan berhenti.\n'
      '4. Jelaskan mengapa masih ada penumpang pada jam ke-80 dan bagaimana mereka '
      'diperhitungkan dalam konservasi.\n'
      '5. Jalankan make test dan tunjukkan status PASS.')
-section('4.4 Identitas source dan output')
+digest_block = [p('4.4 Identitas source dan output', 'SectionID')]
 for name in ['bus.c', 'hasil/output.txt']:
-    body(name, 'SmallID')
-    digest = hashlib.sha256((ROOT/name).read_bytes()).hexdigest()
-    story.append(Preformatted(digest, styles['CodeID']))
-    story.append(Spacer(1,10))
+    digest_block.append(p(name, 'SmallID'))
+    digest_block.append(Preformatted(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),
+                                     styles['CodeID']))
+    digest_block.append(Spacer(1, 10))
+story.append(KeepTogether(digest_block))
 
 chapter('Daftar Pustaka')
 body('Law, Averill M. (2014). Simulation Modeling and Analysis. Edisi kelima. '
@@ -377,8 +381,9 @@ chapter('Lampiran B. Output Mentah Program')
 body('Perintah: ./bus. Durasi dalam output mentah menggunakan satuan jam; '
      'angka tidak diubah dari hasil/output.txt.', 'SmallID')
 for line in raw.splitlines():
-    for part in textwrap.wrap(line, width=98, replace_whitespace=False,
-                              drop_whitespace=False) or ['']:
+    for part in textwrap.wrap(line, width=CODE_COLUMNS, replace_whitespace=False,
+                              drop_whitespace=False, break_long_words=True,
+                              break_on_hyphens=False) or ['']:
         story.append(Preformatted(part, styles['CodeID']))
 
 chapter('Lampiran C. Source Code SIMLIB')
@@ -408,6 +413,27 @@ for i, page in enumerate(pdf):
 for label in ['(a) Panjang antrian','(b) Waktu tunggu','(c) Jumlah penumpang',
               '(d) Waktu berhenti','(e) Waktu satu putaran','(f) Waktu penumpang']:
     assert label in text, label
+# Layout quality gates: one type scale, no cramped or near-empty pages.
+sizes = {round(s['size'], 1) for page in pdf
+         for b in page.get_text('dict')['blocks'] if b['type'] == 0
+         for l in b['lines'] for s in l['spans']}
+assert sizes <= {8.5, 10.0, 11.0, 12.0, 14.0}, f'unexpected font sizes {sizes}'
+line_counts = []
+for i, page in enumerate(pdf):
+    n = sum(1 for b in page.get_text('dict')['blocks'] if b['type'] == 0 for _ in b['lines'])
+    line_counts.append((i+1, n))
+    if i + 1 < len(pdf):
+        # Chapter-end pages are legitimately short; guard only against orphan/blank-ish pages.
+        assert n >= 5, f'near-empty page {i+1} has only {n} lines'
+    # The centred page number lives below the text frame on purpose; measure body content only.
+    body_blocks = [b for b in page.get_text('blocks')
+                   if b[4].strip() and b[1] < H - MARGIN]
+    deepest = max(b[3] for b in body_blocks)
+    assert deepest <= H - MARGIN + 2, f'page {i+1} runs past the bottom margin ({deepest:.1f})'
+    for block in body_blocks:
+        assert block[0] >= MARGIN - 1.5, f'page {i+1} starts left of the margin ({block[0]:.1f})'
+        assert block[2] <= W - MARGIN + 1.5, f'page {i+1} crosses the right margin ({block[2]:.1f})'
+print('page line counts:', line_counts)
 for i in range(min(9,len(pdf))):
     pdf[i].get_pixmap(matrix=pymupdf.Matrix(1.2,1.2)).save(OUT/f'review-page-{i+1}.png')
 names = ['bus.c','tests.c','Makefile','README.md','deskripsi.md',
