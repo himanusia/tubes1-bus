@@ -182,11 +182,7 @@ toc.dotsMinLevel = 0
 toc.levelStyles = [ParagraphStyle(name='TOCID', fontName='ITBSerif', fontSize=12,
                                   leading=18, leftIndent=0, firstLineIndent=0,
                                   spaceBefore=8, textColor=INK)]
-story.extend([toc, Spacer(1, 28)])
-body('Petunjuk baca: deskripsi masalah terdapat pada Bab 1 dan dibatasi satu halaman. '
-     'Bab 3 merangkum statistik (a)-(f) dalam menit; Lampiran B mempertahankan output '
-     'mentah program dengan satuan jam. Source aplikasi dan SIMLIB disertakan lengkap.',
-     'SmallID')
+story.append(toc)
 
 chapter('1. Deskripsi Masalah')
 for text in (ROOT/'deskripsi.md').read_text().split('\n\n')[1:]:
